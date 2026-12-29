@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#1E3A8A"/>
+  <!-- Open book base -->
+  <path d="M14 42C14 39.8 15.8 38 18 38H29C30.7 38 32 39.3 32 41V48C32 46.9 30.7 46 29 46H16C14.9 46 14 45.1 14 44V42Z" fill="#DBEAFE"/>
+  <path d="M50 42C50 39.8 48.2 38 46 38H35C33.3 38 32 39.3 32 41V48C32 46.9 33.3 46 35 46H48C49.1 46 50 45.1 50 44V42Z" fill="#BFDBFE"/>
+  <!-- Upward learning path -->
+  <path d="M22 36C25 29 29 24 36 18" stroke="#FBBF24" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M31 17H37V23" stroke="#FBBF24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Growing leaf -->
+  <path d="M32 36C32 29 38 25 45 25C45 31 40 36 32 36Z" fill="#34D399"/>
+</svg>
