@@ -59,17 +59,23 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const res = loginWithCredentials(email, password);
-    if (!res.ok || !res.data) {
-      setError(res.error || "Sign in failed.");
-      return;
+    setSubmitting(true);
+    try {
+      const res = await loginWithCredentials(email, password);
+      if (!res.ok || !res.data) {
+        setError(res.error || "Sign in failed.");
+        return;
+      }
+      notify(`Signed in as ${res.data.name}`, "success");
+      router.push(getDefaultDashboardPath(res.data.role));
+    } finally {
+      setSubmitting(false);
     }
-    notify(`Signed in as ${res.data.name}`, "success");
-    router.push(getDefaultDashboardPath(res.data.role));
   };
 
   const handleDemoLogin = (role: UserRole) => {
@@ -134,8 +140,8 @@ export default function LoginPage() {
                   className="input-field"
                 />
               </div>
-              <button type="submit" className="btn-primary w-full">
-                Sign In
+              <button type="submit" disabled={submitting} className="btn-primary w-full">
+                {submitting ? "Signing In..." : "Sign In"}
               </button>
             </form>
 

@@ -34,6 +34,7 @@ import {
   isDemoModeAllowed,
   isProductionEnvironment,
 } from "@/lib/database/mode";
+import { createSupabaseBrowserClient } from "@/lib/database/supabaseClient";
 import { generateId, getTodayIST } from "@/lib/utils";
 import {
   findTimetableConflict,
@@ -58,7 +59,7 @@ interface VidyaPathContextValue {
   demoAccounts: AuthUser[];
   // Auth
   loginAsDemoRole: (role: UserRole) => ActionResult<AuthUser>;
-  loginWithCredentials: (email: string, password: string) => ActionResult<AuthUser>;
+  loginWithCredentials: (email: string, password: string) => Promise<ActionResult<AuthUser>>;
   logout: () => void;
   resetDemoData: () => void;
   // Admin & School CMS
@@ -146,8 +147,49 @@ export function VidyaPathProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isProduction) {
-      // Production never loads browser-local demo auth or fictional demo records
-      setHydrated(true);
+      // Production never loads browser-local demo auth or fictional demo records.
+      // Hydrate real Supabase Auth session if configured.
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        setHydrated(true);
+        return;
+      }
+      supabase.auth
+        .getSession()
+        .then(async ({ data }) => {
+          const user = data.session?.user;
+          if (!user) return;
+          const { data: roleRow } = await supabase
+            .from("role_assignments")
+            .select("role")
+            .eq("profile_id", user.id)
+            .maybeSingle();
+          const { data: profileRow } = await supabase
+            .from("profiles")
+            .select("full_name, full_name_kn")
+            .eq("id", user.id)
+            .maybeSingle();
+          const role = (roleRow?.role as UserRole | undefined) ?? "student";
+          const displayName =
+            profileRow?.full_name ||
+            (user.user_metadata?.full_name as string | undefined) ||
+            user.email ||
+            "User";
+          const initials = displayName
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((p: string) => p[0]?.toUpperCase() || "")
+            .join("") || "VP";
+          setCurrentUser({
+            id: user.id,
+            role,
+            name: displayName,
+            nameKn: profileRow?.full_name_kn ?? undefined,
+            email: user.email || "",
+            avatarInitials: initials,
+          });
+        })
+        .finally(() => setHydrated(true));
       return;
     }
     try {
@@ -216,18 +258,70 @@ export function VidyaPathProvider({ children }: { children: React.ReactNode }) {
     return { ok: true, data: found };
   };
 
-  const loginWithCredentials = (email: string, password: string): ActionResult<AuthUser> => {
-    if (!demoAllowed) {
-      return {
-        ok: false,
-        error:
-          "Production authentication requires a configured Supabase project and provisioned administrator/staff account.",
-      };
-    }
+  const loginWithCredentials = async (
+    email: string,
+    password: string
+  ): Promise<ActionResult<AuthUser>> => {
     const normalized = email.trim().toLowerCase();
     if (!normalized || password.trim().length < 4) {
-      return { ok: false, error: "Enter a valid email and password (minimum 4 characters)." };
+      return { ok: false, error: "Enter a valid email and password." };
     }
+
+    if (!demoAllowed) {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        return {
+          ok: false,
+          error:
+            "Production authentication requires a configured Supabase project. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.",
+        };
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalized,
+        password,
+      });
+      if (error || !data.user) {
+        return {
+          ok: false,
+          error: error?.message || "Invalid email or password.",
+        };
+      }
+      const { data: roleRow } = await supabase
+        .from("role_assignments")
+        .select("role")
+        .eq("profile_id", data.user.id)
+        .maybeSingle();
+      const { data: profileRow } = await supabase
+        .from("profiles")
+        .select("full_name, full_name_kn")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      const role = (roleRow?.role as UserRole | undefined) ?? "admin";
+      const displayName =
+        profileRow?.full_name ||
+        (data.user.user_metadata?.full_name as string | undefined) ||
+        data.user.email ||
+        "School User";
+      const initials =
+        displayName
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((p: string) => p[0]?.toUpperCase() || "")
+          .join("") || "VP";
+
+      const authUser: AuthUser = {
+        id: data.user.id,
+        role,
+        name: displayName,
+        nameKn: profileRow?.full_name_kn ?? undefined,
+        email: data.user.email || normalized,
+        avatarInitials: initials,
+      };
+      setCurrentUser(authUser);
+      return { ok: true, data: authUser };
+    }
+
     const found = DEMO_ACCOUNTS.find((a) => a.email.toLowerCase() === normalized);
     if (!found) {
       return {
@@ -252,6 +346,10 @@ export function VidyaPathProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     setCurrentUser(null);
+    if (!demoAllowed) {
+      const supabase = createSupabaseBrowserClient();
+      supabase?.auth.signOut().catch(() => {});
+    }
     try {
       window.localStorage.removeItem(AUTH_STORAGE_KEY);
     } catch {

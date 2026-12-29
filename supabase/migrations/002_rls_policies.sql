@@ -82,6 +82,58 @@ alter table public.midday_meal_records enable row level security;
 alter table public.audit_logs enable row level security;
 
 -- ----------------------------------------------------------------------------
+-- Identity & Role Self-Read Policies (required for Supabase Auth login)
+-- ----------------------------------------------------------------------------
+create policy "Users can view own profile"
+  on public.profiles for select
+  using (id = (select auth.uid()) or public.has_role('admin'));
+
+create policy "Users can update own profile"
+  on public.profiles for update
+  using (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
+
+create policy "Users can view own role assignments"
+  on public.role_assignments for select
+  using (profile_id = (select auth.uid()) or public.has_role('admin'));
+
+create policy "Admins manage role assignments"
+  on public.role_assignments for all
+  using (public.has_role('admin'))
+  with check (public.has_role('admin'));
+
+-- Academic structure read for authenticated users; admin write
+create policy "Authenticated can read academic years"
+  on public.academic_years for select
+  using ((select auth.uid()) is not null);
+
+create policy "Authenticated can read classes"
+  on public.classes for select
+  using (true);
+
+create policy "Authenticated can read sections"
+  on public.sections for select
+  using ((select auth.uid()) is not null);
+
+create policy "Authenticated can read subjects"
+  on public.subjects for select
+  using (true);
+
+create policy "Authenticated can read teachers"
+  on public.teachers for select
+  using ((select auth.uid()) is not null);
+
+create policy "Admins manage school structure"
+  on public.school_profile for all
+  using (public.has_role('admin'))
+  with check (public.has_role('admin'));
+
+create policy "Admins manage teachers"
+  on public.teachers for all
+  using (public.has_role('admin'))
+  with check (public.has_role('admin'));
+
+-- ----------------------------------------------------------------------------
 -- Public-safe read policies (NEVER expose private student records publicly)
 -- ----------------------------------------------------------------------------
 create policy "Public can read school profile"
