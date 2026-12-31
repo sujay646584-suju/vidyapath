@@ -36,6 +36,35 @@ export default function StudentDashboardPage() {
 
   const studentId = currentUser?.linkedEntityId ?? "stu-1";
   const student = db.students.find((s) => s.id === studentId) ?? db.students[0];
+
+  const baseNavItems: PortalNavItem[] = [
+    { id: "home", label: t.portal.myHome, icon: <Home className="w-4 h-4" /> },
+    { id: "attendance", label: t.portal.attendance, icon: <Calendar className="w-4 h-4" /> },
+    { id: "materials", label: t.portal.materials, icon: <BookOpen className="w-4 h-4" /> },
+    { id: "results", label: t.portal.myResults, icon: <GraduationCap className="w-4 h-4" /> },
+    { id: "certificates", label: t.portal.certificates, icon: <Award className="w-4 h-4" /> },
+    { id: "interests", label: t.portal.interestExplorer, icon: <Compass className="w-4 h-4" /> },
+    { id: "journey", label: t.portal.myJourney, icon: <Route className="w-4 h-4" /> },
+    { id: "portfolio", label: t.portal.holisticReport, icon: <Printer className="w-4 h-4" /> },
+    { id: "mentor", label: t.portal.myMentor, icon: <HeartHandshake className="w-4 h-4" /> },
+  ];
+
+  if (!student) {
+    return (
+      <PortalShell
+        allowedRoles={["student"]}
+        title="Student Portal"
+        navItems={baseNavItems}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+      >
+        <div className="card-surface p-8 text-center text-sm text-slate-600">
+          Student records have not been added yet. Please contact your school administrator.
+        </div>
+      </PortalShell>
+    );
+  }
+
   const cls = db.classes.find((c) => c.id === student.classId);
   const sec = db.sections.find((s) => s.id === student.sectionId);
   const mentor = db.teachers.find((x) => x.id === student.mentorId);
