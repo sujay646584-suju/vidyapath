@@ -122,7 +122,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="teacher@demo.vidyapath.edu"
+                  placeholder={mode === "demo" ? "teacher@demo.vidyapath.edu" : "name@school.edu.in"}
                   className="input-field"
                 />
               </div>
@@ -136,7 +136,7 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="demo1234"
+                  placeholder={mode === "demo" ? "demo1234" : "Enter your password"}
                   className="input-field"
                 />
               </div>
